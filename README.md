@@ -63,7 +63,8 @@ Pick a style, type your content, choose length, music and voice, then hit **Crea
 
 1. `api`: an `ANTHROPIC_API_KEY` in `.env`.
 2. `claude`: [Claude Code](https://claude.com/claude-code) installed on the machine.
-3. `agent`: neither, so the job waits for an outside agent to submit the scene over MCP/REST, then renders it.
+3. `ollama` (opt-in, never picked by auto): a local model through [Ollama](https://ollama.com), no key needed. Set `--mode ollama` (or pick it in the UI) and `OLLAMA_MODEL` in `.env` (default `qwen2.5:7b`; also `OLLAMA_HOST`, `OLLAMA_NUM_CTX`, `OLLAMA_TIMEOUT_MS`). Text only: no preview-frame review, and a 7B model on CPU takes minutes per scene and writes simpler scenes. `REWRITE_ENGINE=ollama` or `--engine ollama` uses it for "Rewrite script" and voice-over lines too.
+4. `agent`: neither, so the job waits for an outside agent to submit the scene over MCP/REST, then renders it.
 
 **Voice-over** is optional. Music and sound effects need nothing extra.
 

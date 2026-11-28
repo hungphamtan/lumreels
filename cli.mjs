@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // CLI cho người và AI agent.
-//   node cli.mjs make --template 009 --content <file|chuỗi> [--duration 8] [--mode manual|agent|claude|api|auto] [--at 2026-11-28T07:00] [--json]
-//   node cli.mjs rewrite --template 009 --content <file|chuỗi> [--duration 30] [--engine auto|api|claude] [--json]
+//   node cli.mjs make --template 009 --content <file|chuỗi> [--duration 8] [--mode manual|agent|claude|api|ollama|auto] [--at 2026-11-28T07:00] [--json]
+//   node cli.mjs rewrite --template 009 --content <file|chuỗi> [--duration 30] [--engine auto|api|claude|ollama] [--json]
 //   node cli.mjs run-due            (chạy các job hẹn giờ đã tới giờ — cho Windows Task Scheduler)
 //   node cli.mjs render <jobId> [--quality draft|looks|delivery] [--audio file]
 //   node cli.mjs audio <jobId> [--export]   (trộn + ghép tiếng theo scene/audio.json, không render lại hình)
@@ -24,16 +24,17 @@ const audioOpts = () => ({ music: opt.music === true ? undefined : opt.music, vo
 
 function usage() {
   console.log(`LumReels CLI
-  make --template <id> --content <file|chuỗi> [--duration 8] [--mode manual|claude|api|auto] [--model auto|opus|sonnet|haiku] [--at <giờ>] [--json]
+  make --template <id> --content <file|chuỗi> [--duration 8] [--mode manual|claude|api|ollama|auto] [--model auto|opus|sonnet|haiku] [--at <giờ>] [--json]
        --music <style|auto|none> --voice <tên giọng|auto|none> --no-sfx : âm thanh (mặc định auto, auto, có sfx)
        --duration: 3 giây → 10 phút, số giây (90) hoặc phút:giây (1:30, 10:00). Mặc định 8.
        manual (mặc định): ghi jobs/<id>/PROMPT.md, job ở trạng thái waiting_agent. Agent viết
                           jobs/<id>/brief.json + scene/index.html rồi gọi: node cli.mjs render <id>
        claude: chạy Claude Code headless sinh cảnh, rồi tự render.
        api: gọi Anthropic API (ANTHROPIC_API_KEY trong .env). auto: api → claude → manual.
+       ollama: model cục bộ (OLLAMA_MODEL, mặc định qwen2.5:7b), chỉ chữ, không duyệt ảnh. Chọn tay, auto không dùng.
        --at 2026-11-28T07:00 : hẹn giờ (giờ máy). Job ở trạng thái scheduled; server đang bật tự chạy,
                               hoặc Task Scheduler gọi: node cli.mjs run-due
-  rewrite --template <id> --content <file|chuỗi> [--duration 8] [--engine auto|api|claude] [--json]
+  rewrite --template <id> --content <file|chuỗi> [--duration 8] [--engine auto|api|claude|ollama] [--json]
                        viết lại nội dung thành kịch bản hợp mẫu + thời lượng (in ra, không tạo job)
   run-due              chạy mọi job hẹn giờ đã tới giờ
   run <jobId>          chạy trọn 1 job (sinh cảnh + render), bỏ qua giờ hẹn

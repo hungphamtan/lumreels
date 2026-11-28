@@ -9,11 +9,13 @@ import { spawn } from 'node:child_process';
 import Anthropic from '@anthropic-ai/sdk';
 import { config, costOf } from './config.mjs';
 import { findClaude, spawnClaude } from './claude.mjs';
+import { ollamaChat, ollamaConfig } from './ollama.mjs';
 import { loadCatalog, guidancePath, hasGuidance, parseDuration, fmtDuration } from './jobs.mjs';
 
 export const REWRITE_MAX_CHARS = 4000;
 export const REWRITE_TIMEOUT_MS = 90_000;
-export const REWRITE_ENGINES = ['auto', 'api', 'claude'];
+export const REWRITE_ENGINES = ['auto', 'api', 'claude', 'ollama']; // ollama chỉ chọn tay (REWRITE_ENGINE=ollama hoặc --engine ollama)
+const OLLAMA_REWRITE_TIMEOUT_MS = Number(process.env.OLLAMA_REWRITE_TIMEOUT_MS) || 10 * 60_000;
 
 /** Lấy frontmatter title + các mục §1, §2, §3, §10 của guidance (bỏ phần còn lại để prompt gọn). */
 export function guidanceForRewrite(id) {
@@ -80,7 +82,8 @@ function validate(input) {
 
 /** auto → api (có ANTHROPIC_API_KEY) → claude (có lệnh claude) → null (chưa cấu hình). */
 export function resolveRewriteEngine(engine = process.env.REWRITE_ENGINE || 'auto') {
-  if (!REWRITE_ENGINES.includes(engine)) throw new Error(`engine không hợp lệ: ${engine} (auto|api|claude)`);
+  if (!REWRITE_ENGINES.includes(engine)) throw new Error(`engine không hợp lệ: ${engine} (auto|api|claude|ollama)`);
+  if (engine === 'ollama') return 'ollama';
   if (engine === 'api') return config.hasApiKey() ? 'api' : null;
   if (engine === 'claude') return findClaude() ? 'claude' : null;
   if (config.hasApiKey()) return 'api';
@@ -89,6 +92,12 @@ export function resolveRewriteEngine(engine = process.env.REWRITE_ENGINE || 'aut
 }
 
 const NO_AI = 'Chưa cấu hình AI: đặt ANTHROPIC_API_KEY trong .env hoặc cài Claude Code (lệnh claude / CLAUDE_BIN). Xem README mục "Viết lại kịch bản".';
+
+async function viaOllama(prompt) {
+  const model = ollamaConfig.model();
+  const r = await ollamaChat(prompt, { model, maxTokens: 1500, timeoutMs: OLLAMA_REWRITE_TIMEOUT_MS });
+  return { text: r.text, usage: { model, inputTokens: r.inputTokens, outputTokens: r.outputTokens, costUSD: 0 } };
+}
 
 async function viaApi(prompt) {
   const model = process.env.REWRITE_MODEL || 'claude-haiku-5-5';
@@ -142,7 +151,7 @@ function viaClaude(prompt) {
 }
 
 /**
- * Viết lại kịch bản. input = {templateId, content, durationS?, engine?: auto|api|claude}
+ * Viết lại kịch bản. input = {templateId, content, durationS?, engine?: auto|api|claude|ollama}
  * Trả {script, notes, engine, usage, templateId, durationS}. Lỗi → throw Error (thông báo tiếng Việt).
  * auto: api lỗi xác thực (401/403) mà máy có Claude Code → thử claude, ghi lại trong fallbackFrom.
  */
@@ -154,7 +163,7 @@ export async function rewriteScript(input) {
   const prompt = buildRewritePrompt(v);
   let used = engine; let fallbackFrom = null; let r;
   try {
-    r = engine === 'api' ? await viaApi(prompt) : await viaClaude(prompt);
+    r = engine === 'api' ? await viaApi(prompt) : engine === 'ollama' ? await viaOllama(prompt) : await viaClaude(prompt);
   } catch (e) {
     const auth = e instanceof Anthropic.APIError && (e.status === 401 || e.status === 403);
     if (engine === 'api' && want === 'auto' && auth && findClaude()) {
