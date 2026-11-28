@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import Anthropic from '@anthropic-ai/sdk';
 import { readJob, jobDir, guidancePath, logTo, exportOutput } from './jobs.mjs';
 import { resolveRewriteEngine } from './rewrite.mjs';
+import { ollamaChat } from './ollama.mjs';
 import { probe } from '../engine/lib.mjs';
 import { addAudio, loadAudioSpec, videoDuration } from '../engine/audio/mix.mjs';
 import { normalizeAudioPrefs, applyAudioPrefs, styleFromGuidance, voiceEngine, detectLang } from '../engine/audio/prefs.mjs';
@@ -63,7 +64,7 @@ ${brief ? `\nbrief.json (ô nội dung trên màn hình):\n${brief}` : ''}`;
   if (!engine) throw new Error('Chưa có lời đọc và chưa cấu hình AI để viết lời (ANTHROPIC_API_KEY hoặc Claude Code). Thêm "voice.lines" vào scene/audio.json bằng tay.');
   log(`lời đọc: nhờ AI (${engine}) viết…`);
   let text;
-  try { text = engine === 'api' ? await viaApi(prompt) : await viaClaude(prompt); }
+  try { text = engine === 'api' ? await viaApi(prompt) : engine === 'ollama' ? (await ollamaChat(prompt, { maxTokens: 1000, timeoutMs: AI_TIMEOUT_MS * 6, json: true })).text : await viaClaude(prompt); }
   catch (e) {
     // khoá API sai (401/403) mà máy có Claude Code → thử claude, như "Viết lại kịch bản"
     const { findClaude } = await import('./claude.mjs');

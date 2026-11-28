@@ -8,7 +8,7 @@
   };
   const RUNNING = ['queued', 'generating', 'previewing', 'rendering'];
   const CAT = { faceless: 'Faceless', ads: 'Quảng cáo', 'multi-style': 'Đa phong cách' };
-  const MODE_LABEL = { auto: 'tự động', api: 'Claude API', claude: 'Claude Code', manual: 'agent ngoài' };
+  const MODE_LABEL = { auto: 'tự động', api: 'Claude API', claude: 'Claude Code', ollama: 'Ollama', manual: 'agent ngoài' };
   const fmtTime = (iso) => new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
   // datetime-local trả giờ máy không múi giờ → đổi sang ISO có múi giờ để server hiểu đúng.
   const runAtValue = () => { const v = $('#runAt').value; return v ? new Date(v).toISOString() : undefined; };
@@ -172,7 +172,7 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `Lỗi ${r.status}`);
       rwResult = j;
-      const eng = j.engine === 'api' ? 'Claude API' : 'Claude Code';
+      const eng = j.engine === 'api' ? 'Claude API' : j.engine === 'ollama' ? 'Ollama' : 'Claude Code';
       const cost = j.usage?.costUSD != null ? ` · ≈ $${Number(j.usage.costUSD).toFixed(3)}` : '';
       rwShow('', `<div class="rw-h"><span>Bản viết lại · mẫu ${esc(j.templateId)} · ${fmtDur(j.durationS)}</span><span class="eng">${eng}${cost}</span></div>
         <pre id="rwScript">${esc(j.script)}</pre>

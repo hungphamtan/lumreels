@@ -8,6 +8,7 @@ import { config, resolveModel } from './config.mjs';
 import { buildPrompt } from './prompt.mjs';
 import { runClaude, findClaude } from './claude.mjs';
 import { runApi } from './api.mjs';
+import { runOllama } from './ollama.mjs';
 import { preview } from '../engine/preview.mjs';
 import { render } from '../engine/render.mjs';
 import { lintScene, syncLib } from '../engine/lib.mjs';
@@ -20,7 +21,8 @@ export const TEMPLATES = path.join(ROOT, 'templates');
 // Trạng thái: scheduled → queued → generating → (waiting_agent) → previewing → rendering → done | error
 export const STATUS = ['scheduled', 'queued', 'generating', 'waiting_agent', 'previewing', 'rendering', 'done', 'error'];
 // Chế độ: auto (api → claude → manual) | api | claude | manual (= agent: agent bên ngoài tự viết cảnh)
-export const MODES = ['auto', 'api', 'claude', 'manual'];
+// ollama: model cục bộ (OLLAMA_MODEL), chỉ chọn tay, `auto` không tự chuyển sang.
+export const MODES = ['auto', 'api', 'claude', 'ollama', 'manual'];
 
 /** Danh mục mẫu công khai: [{id, name, blurb, category, genre, technique[], difficulty, narration}]. */
 export function loadCatalog() {
@@ -125,7 +127,7 @@ export function createJob(input) {
   const aspect = input.aspect || '9:16';
   if (aspect !== '9:16') throw new Error('Hiện chỉ hỗ trợ 9:16 (1080x1920)');
   let mode = input.mode === 'agent' ? 'manual' : (input.mode || 'manual');
-  if (!MODES.includes(mode)) throw new Error(`Chế độ không hợp lệ: ${mode} (auto|api|claude|manual|agent)`);
+  if (!MODES.includes(mode)) throw new Error(`Chế độ không hợp lệ: ${mode} (auto|api|claude|ollama|manual|agent)`);
   const runAt = parseRunAt(input.runAt);
   const audio = normalizeAudioPrefs(input.audio); // {music, voice, sfx} — xem engine/audio/prefs.mjs
   const model = resolveModel(input.model, tpl.technique); // auto → Opus (3D/shader) | Sonnet (2D)
@@ -202,6 +204,8 @@ export async function runJob(id, { force = false } = {}) {
     const prompt = fs.readFileSync(path.join(jobDir(id), 'PROMPT.md'), 'utf8');
     const r = engine === 'api'
       ? await runApi(job, jobDir(id), prompt, log, (usage) => update(id, { usage }))
+      : engine === 'ollama'
+      ? await runOllama(job, jobDir(id), prompt, log)
       : await runClaude(jobDir(id), prompt, log, { timeoutMs: claudeTimeoutMs(job.durationS), model: job.model?.alias || job.model?.id }); // Claude Code nhận alias (opus/sonnet/haiku = bản mới nhất)
     if (!r.ok) return setStatus(job, 'error', { error: r.error });
     return await renderJob(id, { claimed: true });

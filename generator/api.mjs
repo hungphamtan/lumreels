@@ -26,7 +26,7 @@ function img(file) {
 function textOf(msg) {
   return (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
 }
-function block(text, lang) {
+export function block(text, lang) {
   const re = new RegExp('```' + lang + '\\s*\\n([\\s\\S]*?)\\n```', 'i');
   const m = text.match(re);
   if (m) return m[1];
